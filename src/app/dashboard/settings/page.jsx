@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { authClient } from "@/lib/auth-client";
 import { resizeImage } from "@/lib/image";
-import { authClient } from "@/lib/auth-client"; 
+import { DEPARTMENTS, SEMESTERS } from "@/lib/options";
 import {
   User,
   Bell,
@@ -33,6 +34,7 @@ export default function SettingsPage() {
     email: "",
     studentId: "",
     department: "",
+    semester: "",
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
@@ -58,6 +60,7 @@ export default function SettingsPage() {
           email: data.email || "",
           studentId: data.studentId || "",
           department: data.department || "",
+          semester: data.semester || "",
         }));
 
         if (data.image) {
@@ -84,10 +87,11 @@ export default function SettingsPage() {
     const file = e.target.files[0];
     if (!file) return;
     try {
-      // Shrinks to 256px JPEG (~10-20 KB) instead of storing the raw multi-MB photo.
-      setAvatar(await resizeImage(file));
-    } catch (err) {
-      alert(err.message || "Could not process image");
+      // Shrink to 256px JPEG (~15 KB) instead of storing a multi-MB photo.
+      setAvatar(await resizeImage(file, 256));
+    } catch (error) {
+      console.error("Image error:", error);
+      alert("Could not process that image. Please try another one.");
     }
   };
 
@@ -151,7 +155,13 @@ export default function SettingsPage() {
       const res = await fetch("/api/user", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, image: avatar }),
+        body: JSON.stringify({
+          name: formData.name,
+          studentId: formData.studentId,
+          department: formData.department,
+          semester: formData.semester,
+          image: avatar,
+        }),
       });
 
       if (res.ok) {
@@ -330,15 +340,37 @@ export default function SettingsPage() {
                   <label className="text-xs text-slate-400 block mb-1">Department</label>
                   <div className="relative">
                     <Building size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
-                    <input
-                      type="text"
+                    <select
                       name="department"
                       value={formData.department}
                       onChange={handleChange}
-                      placeholder="e.g. Computer Science"
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white outline-none focus:border-indigo-500"
-                    />
+                    >
+                      <option value="">Select department</option>
+                      {DEPARTMENTS.map((d) => (
+                        <option key={d.value} value={d.value}>
+                          {d.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="text-xs text-slate-400 block mb-1">Semester</label>
+                  <select
+                    name="semester"
+                    value={formData.semester}
+                    onChange={handleChange}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white outline-none focus:border-indigo-500"
+                  >
+                    <option value="">Select semester</option>
+                    {SEMESTERS.map((sem) => (
+                      <option key={sem} value={sem}>
+                        {sem}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             </div>
