@@ -17,17 +17,9 @@ import {
 } from "lucide-react";
 
 import toast from "react-hot-toast";
+import { DEPARTMENTS } from "@/lib/options";
 
-const departments = [
-  "CSE",
-  "EEE",
-  "BBA",
-  "English",
-  "Law",
-  "Data Science",
-  "Software Engineering",
-
-];
+const departments = DEPARTMENTS.map((d) => d.value);
 
 
 

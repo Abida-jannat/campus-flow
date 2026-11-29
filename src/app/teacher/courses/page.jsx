@@ -20,6 +20,7 @@ import {
   BookMarked,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { DEPARTMENTS, SEMESTERS } from "@/lib/options";
 
 export default function TeacherCoursesPage() {
   const [courses, setCourses] = useState([]);
@@ -751,34 +752,12 @@ export default function TeacherCoursesPage() {
                   required
                 >
 
-                  <option value="">
-                    Select Department
-                  </option>
-
-                  <option value="CSE">
-                    Computer Science & Engineering
-                  </option>
-
-                  <option value="EEE">
-                    Electrical & Electronic Engineering
-                  </option>
-
-                  <option value="BBA">
-                    Business Administration
-                  </option>
-
-                  <option value="Data Science">
-                    Data Science
-                  </option>
-
-                  <option value="Civil">
-                    Civil Engineering
-                  </option>
-
-                  <option value="English">
-                    English
-                  </option>
-
+                  <option value="">Select Department</option>
+                  {DEPARTMENTS.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      {d.label}
+                    </option>
+                  ))}
                 </select>
 
               </div>
@@ -799,26 +778,12 @@ export default function TeacherCoursesPage() {
                   required
                 >
 
-                  <option value="">
-                    Select Semester
-                  </option>
-
-                  <option value="Spring 2026">
-                    Spring 2026
-                  </option>
-
-                  <option value="Summer 2026">
-                    Summer 2026
-                  </option>
-
-                  <option value="Fall 2026">
-                    Fall 2026
-                  </option>
-
-                  <option value="Spring 2027">
-                    Spring 2027
-                  </option>
-
+                  <option value="">Select Semester</option>
+                  {SEMESTERS.map((sem) => (
+                    <option key={sem} value={sem}>
+                      {sem}
+                    </option>
+                  ))}
                 </select>
 
               </div>
