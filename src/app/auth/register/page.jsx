@@ -7,6 +7,7 @@ import Link from "next/link";
 import { FaGraduationCap, FaArrowRight } from "react-icons/fa";
 import { HiOutlineAcademicCap } from "react-icons/hi";
 import toast from "react-hot-toast";
+import { DEPARTMENTS, SEMESTERS } from "@/lib/options";
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
@@ -153,10 +154,10 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        {/* RIGHT SIDE */}
+       
         <div className="p-8 lg:p-12 flex flex-col justify-center">
 
-          {/* Mobile Brand Header */}
+          
           <div className="flex items-center gap-3 mb-8 lg:hidden">
             <div className="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center shadow-md">
               <FaGraduationCap className="text-white text-2xl" />
@@ -216,13 +217,11 @@ export default function RegisterPage() {
               required
             >
               <option value="">Select Department</option>
-              <option value="CSE">Computer Science & Engineering (CSE)</option>
-              <option value="EEE">Electrical & Electronic Engineering (EEE)</option>
-              <option value="BBA">Business Administration (BBA)</option>
-              <option value="English">English</option>
-              <option value="Law">Law</option>
-              <option value="Data Science">Data Science</option>
-              <option value="SWE">Software Engineering (SWE)</option>
+              {DEPARTMENTS.map((d) => (
+                <option key={d.value} value={d.value}>
+                  {d.label}
+                </option>
+              ))}
             </select>
 
             {formData.role === "student" && (
@@ -234,8 +233,11 @@ export default function RegisterPage() {
                 required
               >
                 <option value="">Select Semester</option>
-                <option value="Spring 2026">Spring 2026</option>
-                <option value="Summer 2026">Summer 2026</option>
+                {SEMESTERS.map((sem) => (
+                  <option key={sem} value={sem}>
+                    {sem}
+                  </option>
+                ))}
               </select>
             )}
 
