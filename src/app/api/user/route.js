@@ -1,16 +1,14 @@
 import { route, ok, ApiError, badRequest } from "@/lib/api";
 
 const MAX_IMAGE_CHARS = 300_000; 
-
-// The session already contains the user, so no extra database query is needed.
 export const GET = route(async ({ user }) => ok({ ...user }));
 
 export const PUT = route(async ({ db, user, json }) => {
   const body = await json();
   const update = { updatedAt: new Date() };
 
-  // Only these fields can be changed here (role/email can never be).
-  for (const [field, max] of [["name", 100], ["studentId", 50], ["department", 80]]) {
+
+  for (const [field, max] of [["name", 100], ["studentId", 50], ["department", 80], ["semester", 40]]) {
     if (body[field] === undefined) continue;
     if (typeof body[field] !== "string") throw badRequest(`${field} must be text`);
     update[field] = body[field].trim().slice(0, max);
