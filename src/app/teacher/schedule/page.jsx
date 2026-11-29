@@ -15,6 +15,7 @@ import {
   Check,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { apiFetch } from "@/lib/api-client";
 
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -29,7 +30,7 @@ export default function TeacherSchedulePage() {
 
   const [form, setForm] = useState({
     courseCode: "",
-    days: [], // array — multiple days when adding, single item when editing
+    days: [], 
     startTime: "",
     endTime: "",
     building: "",
@@ -124,6 +125,12 @@ export default function TeacherSchedulePage() {
       return;
     }
 
+  
+    if (form.startTime && form.endTime && form.endTime <= form.startTime) {
+      toast.error("End time must be after start time. Please check AM/PM.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const method = editingEntry ? "PUT" : "POST";
@@ -141,7 +148,7 @@ export default function TeacherSchedulePage() {
           }
         : {
             courseCode: form.courseCode,
-            days: form.days, // POST accepts the full array
+            days: form.days, 
             startTime: form.startTime,
             endTime: form.endTime,
             building: form.building,
@@ -150,23 +157,19 @@ export default function TeacherSchedulePage() {
             type: form.type,
           };
 
-      const res = await fetch("/api/teacher/schedule", {
-        method,
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(body),
-      });
+      const res = await apiFetch("/api/teacher/schedule", { method, body });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || "Operation failed");
+      if (!res.ok) {
+        
+        toast.error(res.message || "Operation failed");
+        return;
       }
 
       setShowForm(false);
       setEditingEntry(null);
       await loadData();
 
-      toast.success(data.message || (editingEntry ? "Class updated" : "Class added to schedule"));
+      toast.success(res.message || (editingEntry ? "Class updated" : "Class added to schedule"));
     } catch (err) {
       console.error(err);
       toast.error(err.message || "Something went wrong");
@@ -412,6 +415,7 @@ export default function TeacherSchedulePage() {
                 <input
                   name="endTime"
                   type="time"
+                  min={form.startTime || undefined}
                   value={form.endTime}
                   onChange={handleChange}
                   required
