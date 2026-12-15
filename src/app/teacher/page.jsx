@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   CalendarDays,
   BookOpen,
+  MessageSquare,
   Bell,
   Settings,
   LogOut,
@@ -23,6 +24,7 @@ const mainNavItems = [
   { label: "Attendance", href: "/teacher/attendance", icon: ClipboardCheck },
   { label: "Class Schedule", href: "/teacher/schedule", icon: CalendarDays },
   { label: "Students", href: "/teacher/students", icon: Users },
+  { label: "Messages", href: "/teacher/messages", icon: MessageSquare },
 ];
 
 const otherNavItems = [

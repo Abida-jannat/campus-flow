@@ -10,7 +10,7 @@ import {
   FaCalendarAlt,
   FaClipboardCheck,
   FaBullhorn,
-  FaUsers,
+  FaComments,
   FaStore,
   FaBoxOpen,
   FaRobot,
@@ -39,7 +39,11 @@ const menuItems = [
     icon: <FaBullhorn />,
     href: "/dashboard/announcements",
   },
-  
+  {
+    title: "Messages",
+    icon: <FaComments />,
+    href: "/dashboard/messages",
+  },
   {
     title: "Marketplace",
     icon: <FaStore />,
