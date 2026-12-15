@@ -1,16 +1,23 @@
 import { route, ok, notFound, badRequest } from "@/lib/api";
 import { teacherFilter, pct } from "@/lib/queries";
 
-const counters = {
-  present: { $sum: { $cond: [{ $eq: ["$status", "present"] }, 1, 0] } },
-  absent: { $sum: { $cond: [{ $eq: ["$status", "absent"] }, 1, 0] } },
-  late: { $sum: { $cond: [{ $eq: ["$status", "late"] }, 1, 0] } },
-  total: { $sum: 1 },
-};
+// Turns rows like { _id: { key: "s1@x.com", status: "late" }, n: 2 } into
+// Map("s1@x.com" -> { present, absent, late, total }). Done in JS so it works on every server.
+function pivot(rows) {
+  const map = new Map();
+  for (const { _id, n } of rows) {
+    const entry = map.get(_id.key) || { present: 0, absent: 0, late: 0, total: 0 };
+    if (_id.status in entry && _id.status !== "total") entry[_id.status] += n;
+    entry.total += n;
+    map.set(_id.key, entry);
+  }
+  return map;
+}
 
 const AT_RISK_BELOW = 75;
 
-
+// GET /api/attendance/report?courseCode=CSE101
+// Per-student totals + per-day history for one of the teacher's courses.
 export const GET = route(
   async ({ db, user, query }) => {
     const courseCode = query.get("courseCode");
@@ -28,14 +35,18 @@ export const GET = route(
         .project({ name: 1, email: 1, studentId: 1 })
         .sort({ name: 1 })
         .toArray(),
-      db.collection("attendance").aggregate([match, { $group: { _id: "$studentEmail", ...counters } }]).toArray(),
       db
         .collection("attendance")
-        .aggregate([match, { $group: { _id: "$date", ...counters } }, { $sort: { _id: -1 } }, { $limit: 90 }])
+        .aggregate([match, { $group: { _id: { key: "$studentEmail", status: "$status" }, n: { $sum: 1 } } }])
+        .toArray(),
+      db
+        .collection("attendance")
+        .aggregate([match, { $group: { _id: { key: "$date", status: "$status" }, n: { $sum: 1 } } }])
         .toArray(),
     ]);
 
-    const byEmail = new Map(perStudent.map((r) => [r._id, r]));
+    const byEmail = pivot(perStudent);
+    const byDate = pivot(perDate);
 
     const students = roster.map((s) => {
       const r = byEmail.get(s.email) || { present: 0, absent: 0, late: 0, total: 0 };
@@ -53,14 +64,17 @@ export const GET = route(
       };
     });
 
-    const sessions = perDate.map((r) => ({
-      date: r._id,
-      present: r.present,
-      absent: r.absent,
-      late: r.late,
-      total: r.total,
-      percentage: pct(r.present + r.late, r.total),
-    }));
+    const sessions = [...byDate.entries()]
+      .sort(([a], [b]) => (a < b ? 1 : -1)) // newest first
+      .slice(0, 90)
+      .map(([date, r]) => ({
+        date,
+        present: r.present,
+        absent: r.absent,
+        late: r.late,
+        total: r.total,
+        percentage: pct(r.present + r.late, r.total),
+      }));
 
     const classesHeld = sessions.length;
     const average = students.length

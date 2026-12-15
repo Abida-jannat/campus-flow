@@ -20,18 +20,20 @@ export const auth = betterAuth({
         type: "string",
         required: true,
         defaultValue: "student",
-        input: true, 
+        input: true, // the register form sets this...
       },
       department: { type: "string", required: false, input: true },
       semester: { type: "string", required: false, input: true },
       studentId: { type: "string", required: false, input: true },
+      // Set only by an administrator (suspend / reactivate). Never accepted from the signup form.
+      disabled: { type: "boolean", required: false, defaultValue: false, input: false },
     },
   },
 
   databaseHooks: {
     user: {
       create: {
-
+        // ...but nobody can sign themselves up as "admin" (or anything unexpected).
         before: async (user) => ({
           data: {
             ...user,

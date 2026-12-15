@@ -1,3 +1,5 @@
+// Pure error helpers (no framework imports, so they are easy to test).
+
 export class ApiError extends Error {
   constructor(status, code, message, details) {
     super(message);
@@ -28,22 +30,31 @@ const DB_DOWN_NAMES = [
   "MongoPoolClearedError",
 ];
 
+const isDbDown = (e) =>
+  DB_DOWN_NAMES.includes(e?.name) ||
+  e?.code === 8000 || // Atlas: bad auth
+  e?.code === "ECONNREFUSED" ||
+  /querySrv|ENOTFOUND|ETIMEDOUT/i.test(e?.message || "");
 
+/** The error plus everything it wraps (libraries like Better Auth hide the real cause one level down). */
+function causes(err) {
+  const list = [];
+  for (let e = err, i = 0; e && i < 6; e = e.cause, i++) list.push(e);
+  return list;
+}
+
+/** Turns ANY thrown value into an ApiError with a safe, user-friendly message. */
 export function normalizeError(err) {
   if (err instanceof ApiError) return err;
 
+  const chain = causes(err);
   let result;
 
-  if (err?.code === 11000) {
+  if (chain.some((e) => e?.code === 11000)) {
     result = new ApiError(409, "DUPLICATE", "That record already exists");
   } else if (err?.name === "BSONError" || /ObjectId|24 hex characters|12 bytes/i.test(err?.message || "")) {
     result = new ApiError(400, "INVALID_ID", "Invalid id");
-  } else if (
-    DB_DOWN_NAMES.includes(err?.name) ||
-    err?.code === 8000 || 
-    err?.code === "ECONNREFUSED" ||
-    /querySrv|ENOTFOUND|ETIMEDOUT/i.test(err?.message || "")
-  ) {
+  } else if (chain.some(isDbDown)) {
     result = new ApiError(
       503,
       "DB_UNAVAILABLE",

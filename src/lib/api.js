@@ -1,4 +1,18 @@
 
+// The REST layer used by EVERY API route.
+//
+//   export const GET = route(async ({ user, db, query, params, json }) => {
+//     ...
+//     return ok({ courses });            // -> { success: true, requestId, courses }
+//   }, { access: "teacher" });           // "public" | "user" | "student" | "teacher"
+//
+// Guarantees:
+//  * always answers with JSON (never an HTML error page, never "no response")
+//  * one response shape for success and for errors
+//  * every request gets an id (x-request-id header + requestId field + log line)
+//  * database / validation / auth errors are converted to proper HTTP statuses
+//  * a hard timeout, so the browser gets an answer even if the database hangs
+
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { auth } from "@/lib/auth";
@@ -8,7 +22,7 @@ import { ApiError, badRequest, unauthorized, forbidden, normalizeError } from "@
 export { ApiError, badRequest, unauthorized, forbidden, notFound, conflict } from "@/lib/errors";
 
 const DEFAULT_TIMEOUT_MS = Number(process.env.API_TIMEOUT_MS) || 20000;
-const MAX_BODY_BYTES = 1_000_000; 
+const MAX_BODY_BYTES = 1_000_000; // avatars are resized to ~15 KB, so 1 MB is generous
 const ROLES = { public: null, user: null, student: ["student"], teacher: ["teacher", "admin"] };
 
 class ApiResult {
@@ -19,11 +33,11 @@ class ApiResult {
   }
 }
 
-
+/** Success: payload fields are placed next to `success` and `requestId`. */
 export const ok = (payload = {}, options) => new ApiResult(payload, options);
 export const created = (payload = {}, options) => new ApiResult(payload, { status: 201, ...options });
 
-
+/* ------------------------------ helpers ------------------------------ */
 
 export function objectId(value, label = "id") {
   if (typeof value !== "string" || !ObjectId.isValid(value) || value.length !== 24) {
@@ -72,8 +86,28 @@ function makeRequestId(request) {
 }
 
 async function authenticate(request, roles) {
-  const session = await auth.api.getSession({ headers: request.headers });
+  let session;
+  try {
+    session = await auth.api.getSession({ headers: request.headers });
+  } catch (err) {
+    // Better Auth hides the real reason (usually: the database is unreachable) behind
+    // "Failed to get session". That is a temporary server-side problem, not a bug in the
+    // request, so answer 503 "try again" and keep the original error for the log.
+    if (err?.body?.code === "FAILED_TO_GET_SESSION") {
+      const unavailable = new ApiError(
+        503,
+        "DB_UNAVAILABLE",
+        "The database is temporarily unavailable. Please try again in a moment."
+      );
+      unavailable.cause = err;
+      throw unavailable;
+    }
+    throw err;
+  }
   if (!session?.user?.email) throw unauthorized();
+  if (session.user.disabled) {
+    throw forbidden("Your account has been suspended. Please contact the administrator.");
+  }
   if (roles && !roles.includes(session.user.role)) throw forbidden();
   return session.user;
 }
@@ -114,7 +148,7 @@ function toResponse(result, requestId) {
     try {
       result.headers.set("x-request-id", requestId);
     } catch {
-   
+      /* immutable headers: ignore */
     }
     return result;
   }
@@ -149,7 +183,7 @@ function finish({ requestId, request, started, userId, response, apiError }) {
   }
 }
 
-
+/* ------------------------------ main API ------------------------------ */
 
 export function route(handler, options = {}) {
   const { access = "user", db: needsDb = true, timeout = DEFAULT_TIMEOUT_MS } = options;
@@ -190,7 +224,7 @@ export function route(handler, options = {}) {
   };
 }
 
-
+/** For third-party handlers (Better Auth): adds tracing + guarantees a JSON error. */
 export function traced(handler) {
   return async function wrapped(request, context) {
     const requestId = makeRequestId(request);
@@ -203,7 +237,7 @@ export function traced(handler) {
       try {
         response.headers.set("x-request-id", requestId);
       } catch {
-
+        /* ignore */
       }
     } catch (err) {
       apiError = normalizeError(err);

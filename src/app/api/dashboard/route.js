@@ -10,16 +10,7 @@ export const GET = route(async ({ db, user }) => {
   const [attendanceAgg, todaysClasses, announcements, announcementCount] = await Promise.all([
     db
       .collection("attendance")
-      .aggregate([
-        { $match: { studentEmail: user.email } },
-        {
-          $group: {
-            _id: null,
-            total: { $sum: 1 },
-            attended: { $sum: { $cond: [{ $in: ["$status", ["present", "late"]] }, 1, 0] } },
-          },
-        },
-      ])
+      .aggregate([{ $match: { studentEmail: user.email } }, { $group: { _id: "$status", n: { $sum: 1 } } }])
       .toArray(),
     db
       .collection("classSchedule")
@@ -30,7 +21,11 @@ export const GET = route(async ({ db, user }) => {
     db.collection("announcements").countDocuments(announcementQuery),
   ]);
 
-  const { total = 0, attended = 0 } = attendanceAgg[0] || {};
+  // Added up here instead of with $cond: works on every MongoDB-compatible server.
+  const total = attendanceAgg.reduce((sum, row) => sum + row.n, 0);
+  const attended = attendanceAgg
+    .filter((row) => row._id === "present" || row._id === "late")
+    .reduce((sum, row) => sum + row.n, 0);
 
   return ok({
     attendance: pct(attended, total),
